@@ -24,6 +24,10 @@ const Account = createContext<{
   user: User;
   setUser: (user: User) => void;
 } | null>(null);
+// True while an explicit sign-out is in progress. A poll that gets 401 after
+// the logout request must not redirect to /login?next=… over the sign-out.
+let signingOutNow = false;
+
 const routes = [
   { href: "/", label: "Library", icon: Film },
   { href: "/upload", label: "Uploads", icon: UploadCloud },
@@ -45,11 +49,13 @@ function WorkspaceChrome({ children }: { children: ReactNode }) {
 
   async function signOut() {
     setSigningOut(true);
+    signingOutNow = true;
     try {
       await api("/demo/leave", { method: "DELETE" }).catch(() => undefined);
       await api("/auth/logout", { method: "POST" });
       window.location.replace("/login");
     } catch (error) {
+      signingOutNow = false;
       toast(message(error), "error");
       setSigningOut(false);
     }
@@ -146,6 +152,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
 
   const signIn = useCallback(() => {
+    if (signingOutNow) return;
     window.location.replace("/login?next=" + encodeURIComponent(pathname));
   }, [pathname]);
 
