@@ -2,6 +2,19 @@
 
 StreamForge turns private video uploads into adaptive HLS streams. It gives each account a searchable library, resumable uploads, a browser player, and revocable unlisted links.
 
+## Portfolio release (recovery proof)
+
+| Guarantee                                     | Measured on 29 Nov 2026 (local, synthetic media)                                                                                                      | Evidence                                      |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Resumable upload without resending data       | 1 GiB, 32 of 128 parts sent, then resumed in a new process: 96 sent, 256 MiB saved, 0 retransmitted, SHA-256 of the stored original equals the source | [Benchmarks](docs/portfolio/BENCHMARKS.md)    |
+| One authoritative result after a worker crash | Worker killed mid-FFmpeg; replacement published on attempt 2; the fenced worker cannot renew or publish                                               | [Recovery design](docs/portfolio/RECOVERY.md) |
+| Private, revocable HLS                        | Manifest and segment requests are authorized; revoking a share stops playback                                                                         | [Demo](docs/portfolio/DEMO.md)                |
+| Behaviour under a mixed workload              | 6 videos on one worker: 0 failures, 119.5 s makespan, measured head-of-line blocking for short jobs                                                   | [Benchmarks](docs/portfolio/BENCHMARKS.md)    |
+
+Interview preparation: [interview defense](docs/portfolio/INTERVIEW_DEFENSE.md) · [resume evidence](docs/portfolio/RESUME_EVIDENCE.md) · [raw records](docs/portfolio/evidence/streamforge-release.json).
+
+**Attribution.** StreamForge is designed and owned by its author (DevPS326). The November 2026 release verification (resume integrity checks, live crash and workload measurements, the sign-out race fix) was carried out with an AI coding assistant (Claude Code) under the author's direction. Every claim above is tied to a recorded run.
+
 ## Run locally
 
 Use Node.js 22 LTS, pnpm 11, Docker Compose, and FFmpeg with `libx264` and `ffprobe`. The local services require no cloud account.

@@ -1,0 +1,313 @@
+{
+  "subject": "StreamForge release: resumable upload integrity, worker crash recovery with lease fencing, private HLS, mixed workload",
+  "start_sha": "728de4b690e549a4da32fe868f70bde6ebd2cc1a",
+  "implementation_sha": "cbebb44",
+  "method": "Local Compose infrastructure (PostgreSQL 16, Silo S3, ElasticMQ) under project streamforge-portfolio; API, web and worker on the host; FFmpeg 8; installed Microsoft Edge for browser tests.",
+  "evidence_note": "<evidence> is the program evidence directory outside the repository (stdout, stderr and test JSON per run).",
+  "runs": [
+    {
+      "name": "worker-services",
+      "purpose": "baseline at the canonical upstream SHA: worker unit and live-service tests (lease fencing, rollback, DLQ redrive, SIGKILL mid-FFmpeg)",
+      "head": "728de4b690e549a4da32fe868f70bde6ebd2cc1a",
+      "clean_tracked_source": false,
+      "command": "node --env-file=.env scripts/run.mjs pnpm --filter @streamforge/worker test",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 44.531,
+      "results": ["Test Files  5 passed (5)", "Tests  17 passed (17)"],
+      "failures": []
+    },
+    {
+      "name": "integration",
+      "purpose": "service integration: multipart resume, concurrent completion dispatching one job, private HLS, revocation, cancel, corrupt media, session expiry",
+      "head": "fd47820464b2876f2085db34d16ac30fbc6715fb",
+      "clean_tracked_source": false,
+      "command": "node --env-file-if-exists=.env --test tests/integration/streamforge.test.mjs",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 13.125,
+      "results": [],
+      "failures": []
+    },
+    {
+      "name": "e2e",
+      "purpose": "first browser run: library journey failed on a sign-out redirect race (fixed in fbbd015)",
+      "head": "fd47820464b2876f2085db34d16ac30fbc6715fb",
+      "clean_tracked_source": true,
+      "command": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test --reporter=list",
+      "exit_code": 1,
+      "timed_out": false,
+      "elapsed_seconds": 50.359,
+      "results": ["1 failed", "2 passed (49.5s)"],
+      "failures": []
+    },
+    {
+      "name": "resumable-upload-interrupted",
+      "purpose": "1 GiB upload interrupted after 32 of 128 parts",
+      "head": "fd47820464b2876f2085db34d16ac30fbc6715fb",
+      "clean_tracked_source": false,
+      "command": "node --env-file=.env tests/load/large-upload.mjs artifacts/one-gib.mp4",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 3.312,
+      "results": [],
+      "failures": [],
+      "records": [
+        {
+          "fileBytes": 1073741824,
+          "partSize": 8388608,
+          "partCount": 128,
+          "partsReused": 0,
+          "reusedPartsVerifiedByMd5": 0,
+          "storedPartsRejected": 0,
+          "partsUploaded": 32,
+          "transferredBytes": 268435456,
+          "savedBytes": 0,
+          "retransmittedParts": 0,
+          "seconds": 3.06,
+          "mibPerSecond": 83.68
+        }
+      ]
+    },
+    {
+      "name": "resumable-upload-resumed",
+      "purpose": "resume in a new process: stored parts verified by MD5, remaining parts sent, whole-file SHA-256 compared after completion",
+      "head": "fd47820464b2876f2085db34d16ac30fbc6715fb",
+      "clean_tracked_source": false,
+      "command": "node --env-file=.env tests/load/large-upload.mjs artifacts/one-gib.mp4",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 31.625,
+      "results": [],
+      "failures": [],
+      "records": [
+        {
+          "fileBytes": 1073741824,
+          "partSize": 8388608,
+          "partCount": 128,
+          "partsReused": 32,
+          "reusedPartsVerifiedByMd5": 32,
+          "storedPartsRejected": 0,
+          "partsUploaded": 96,
+          "transferredBytes": 805306368,
+          "savedBytes": 268435456,
+          "retransmittedParts": 0,
+          "seconds": 10.72,
+          "mibPerSecond": 71.66,
+          "completedVideoId": "16231b67-64c9-41db-8018-aba3d2d70a24",
+          "status": "PROCESSING",
+          "localSha256": "8cb8662f141f18128d320671a873739eeaff141c41e03cd807cb60a3970d5ed4",
+          "storedSha256": "8cb8662f141f18128d320671a873739eeaff141c41e03cd807cb60a3970d5ed4",
+          "sha256Match": true
+        }
+      ]
+    },
+    {
+      "name": "worker-crash-demo",
+      "purpose": "live: worker process tree killed while FFmpeg encodes a 75 s 1080p clip; replacement reclaims and publishes",
+      "head": "fbbd0154eac77ab57ae7a3535c43eb691b1ef40e",
+      "clean_tracked_source": false,
+      "command": "node --env-file=.env tests/load/worker-workload.mjs crash",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 103.515,
+      "results": [],
+      "failures": [],
+      "records": [
+        {
+          "kind": "worker-crash-recovery",
+          "source": {
+            "seconds": 75,
+            "size": "1920x1080",
+            "bytes": 54096650
+          },
+          "killedAfterEncodingSeconds": 4.4,
+          "ffmpegProcessesBeforeKill": 1,
+          "ffmpegProcessesAfterKill": 0,
+          "jobAtKill": {
+            "status": "RUNNING",
+            "attempts": 1,
+            "leaseHeld": true
+          },
+          "leaseSeconds": 30,
+          "replacementStartedAfterKillSeconds": 5.35,
+          "readyAfterKillSeconds": 77.25,
+          "final": {
+            "videoStatus": "READY",
+            "jobStatus": "SUCCEEDED",
+            "attempts": 2,
+            "assets": 5,
+            "mediaPrefixUsesNewAttempt": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "mixed-workload",
+      "purpose": "fixed workload on one worker: two 75 s 1080p and four 6 s 720p clips",
+      "head": "fbbd0154eac77ab57ae7a3535c43eb691b1ef40e",
+      "clean_tracked_source": false,
+      "command": "node --env-file=.env tests/load/worker-workload.mjs mixed",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 158.203,
+      "results": [],
+      "failures": [],
+      "records": [
+        {
+          "kind": "mixed-workload",
+          "workerConcurrency": 1,
+          "ffmpegThreads": 2,
+          "submissionOrder": [
+            "long-1",
+            "short-1",
+            "short-2",
+            "long-2",
+            "short-3",
+            "short-4"
+          ],
+          "videos": [
+            {
+              "name": "long-1",
+              "sourceSeconds": 75,
+              "size": "1920x1080",
+              "bytes": 54096650,
+              "status": "READY",
+              "attempts": 1,
+              "waitSeconds": 4.21,
+              "processingSeconds": 54.58,
+              "totalSeconds": 58.79
+            },
+            {
+              "name": "short-1",
+              "sourceSeconds": 6,
+              "size": "1280x720",
+              "bytes": 2128636,
+              "status": "READY",
+              "attempts": 1,
+              "waitSeconds": 58.57,
+              "processingSeconds": 1.84,
+              "totalSeconds": 60.42
+            },
+            {
+              "name": "short-2",
+              "sourceSeconds": 6,
+              "size": "1280x720",
+              "bytes": 2128636,
+              "status": "READY",
+              "attempts": 1,
+              "waitSeconds": 60.14,
+              "processingSeconds": 1.86,
+              "totalSeconds": 62
+            },
+            {
+              "name": "long-2",
+              "sourceSeconds": 75,
+              "size": "1920x1080",
+              "bytes": 54096650,
+              "status": "READY",
+              "attempts": 1,
+              "waitSeconds": 62.72,
+              "processingSeconds": 52.39,
+              "totalSeconds": 115.11
+            },
+            {
+              "name": "short-3",
+              "sourceSeconds": 6,
+              "size": "1280x720",
+              "bytes": 2128636,
+              "status": "READY",
+              "attempts": 1,
+              "waitSeconds": 60.65,
+              "processingSeconds": 1.86,
+              "totalSeconds": 62.51
+            },
+            {
+              "name": "short-4",
+              "sourceSeconds": 6,
+              "size": "1280x720",
+              "bytes": 2128636,
+              "status": "READY",
+              "attempts": 1,
+              "waitSeconds": 114.88,
+              "processingSeconds": 1.59,
+              "totalSeconds": 116.47
+            }
+          ],
+          "failures": 0,
+          "makespanSeconds": 119.49,
+          "videosPerMinute": 3.01,
+          "sourceSecondsPerWallSecond": 1.456,
+          "shortWaitSeconds": {
+            "mean": 73.56,
+            "p95": 114.88,
+            "max": 114.88
+          },
+          "longWaitSeconds": {
+            "mean": 33.47,
+            "max": 62.72
+          },
+          "shortProcessingSeconds": {
+            "mean": 1.79
+          },
+          "longProcessingSeconds": {
+            "mean": 53.48
+          },
+          "resources": {
+            "samples": 93,
+            "systemCpuAvgPercentWhileEncoding": 48.2,
+            "systemCpuAvgPercent": 47.7,
+            "peakWorkerPlusFfmpegMiB": 416,
+            "maxConcurrentFfmpeg": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "static-gate",
+      "purpose": "typecheck, lint, Prettier, unit tests, production build at the release SHA",
+      "head": "cbebb446cb81d712c65c90b5865361b4779c1d7e",
+      "clean_tracked_source": true,
+      "command": "cmd.exe /d /c \"pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build\"",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 102.891,
+      "results": [
+        "Tasks:    3 successful, 3 total",
+        "Tasks:    2 successful, 2 total"
+      ],
+      "failures": []
+    },
+    {
+      "name": "worker-services",
+      "purpose": "worker unit and live-service tests at the release SHA",
+      "head": "cbebb446cb81d712c65c90b5865361b4779c1d7e",
+      "clean_tracked_source": true,
+      "command": "node --env-file=.env scripts/run.mjs pnpm --filter @streamforge/worker test",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 42.359,
+      "results": ["Test Files  5 passed (5)", "Tests  17 passed (17)"],
+      "failures": []
+    },
+    {
+      "name": "e2e",
+      "purpose": "browser suite at the release SHA: auth and session recovery, HLS playback, share, revoke, delete, paused-upload recovery",
+      "head": "cbebb446cb81d712c65c90b5865361b4779c1d7e",
+      "clean_tracked_source": true,
+      "command": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test --reporter=list",
+      "exit_code": 0,
+      "timed_out": false,
+      "elapsed_seconds": 71.328,
+      "results": ["3 passed (1.2m)"],
+      "failures": []
+    }
+  ],
+  "environment": {
+    "storage": "Silo (S3-compatible) in Docker",
+    "queue": "ElasticMQ in Docker",
+    "database": "PostgreSQL 16 in Docker",
+    "media": "synthetic FFmpeg test patterns",
+    "repetitions": "one run per command"
+  }
+}

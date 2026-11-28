@@ -1,5 +1,21 @@
 # Implementation and verification record
 
+## 2026-11-29 release verification
+
+Branch `portfolio/streamforge-release` from `728de4b` (equal to `origin/main`). Local Compose infrastructure (PostgreSQL 16, Silo, ElasticMQ); API, web and worker on the host; FFmpeg 8; installed Microsoft Edge.
+
+| Check                                                               | Result                                                                                                                                           |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Static gate at `cbebb44`                                            | typecheck, lint, Prettier, unit tests (API 33, worker 11), production build: exit 0                                                              |
+| Worker live-service tests at `cbebb44`                              | 17/17: lease fencing, duplicate claims, publication rollback, attempt exhaustion, DLQ redrive, SIGKILL mid-FFmpeg with SQS redelivery            |
+| Service integration (API and worker code unchanged since `fd47820`) | 3/3: multipart resume from storage, one job per concurrent completion, private HLS playable and revocable, cancel, corrupt media, session expiry |
+| Browser suite at `cbebb44` (Edge)                                   | 3/3; the first run found a sign-out redirect race, fixed in `fbbd015`                                                                            |
+| Resumable 1 GiB upload                                              | 32 then 96 parts; 32 reused parts MD5-verified; 256 MiB saved; 0 retransmitted; SHA-256 equal                                                    |
+| Live worker crash                                                   | Killed 4.4 s into encoding a 75 s 1080p clip; published on attempt 2 after 77.3 s                                                                |
+| Mixed workload                                                      | 6 videos, 0 failures, 119.5 s makespan; short jobs waited up to 114.9 s (backlog)                                                                |
+
+Details: [benchmarks](portfolio/BENCHMARKS.md) · [recovery design](portfolio/RECOVERY.md) · [raw records](portfolio/evidence/streamforge-release.json). Live AWS, Vercel and Safari native HLS remain unverified.
+
 See the [release checklist](RELEASE_CHECKLIST.md) for the latest verification. The measurements and test counts below describe an earlier run.
 
 The repository includes the web application, NestJS API, PostgreSQL migrations, TypeScript FFmpeg worker, Compose environment, CI, and AWS/Vercel deployment configuration.
