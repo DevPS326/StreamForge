@@ -88,6 +88,12 @@ Production artifacts deploy the web app to Vercel and run the API and worker on 
 
 ## Free public demo
 
-Sign in, choose **Join demo queue**, and use a clip up to 20 MiB, 45 seconds, and 720p. The demo encodes one output up to 480p. The two-minute window begins after the output and its HLS artifacts are verified. Preview the stream and use the one-use private download to retrieve the original. [Code](https://github.com/DevPS326/StreamForge) ? [Live demo](https://stream-forge-flame.vercel.app/demo)
+Sign in, choose **Join demo queue**, and use a clip up to 20 MiB, 45 seconds, and 720p. The demo encodes one output up to 480p. The two-minute window begins after the output and its HLS artifacts are verified. Preview the stream and use the one-use private download to retrieve the original. [Code](https://github.com/DevPS326/StreamForge) · [Live demo](https://stream-forge-flame.vercel.app/demo)
 
 [Free-demo lifecycle, testing, and billing limits](docs/FREE_DEMO.md)
+
+**Hosted verification (2026-11-29, release `dcbcae7`).** The web app is on Vercel. The API and FFmpeg worker run in one free Render service, with free Render PostgreSQL and S3-compatible object storage. Two checks ran against the live site:
+- `scripts/live-smoke.mjs` passed: registration, demo queue, multipart upload, worker transcode, HLS master, variant and segment, the one-use download, and a blocked second download.
+- `tests/live/hosted-playback.mjs` uploaded an 8-second 720p clip, which went PROCESSING → READY in 22 s. In a real browser the clip played and seeked to 0:06, and the player listed the 480p rendition. Anonymous reads were refused with 401.
+
+Hosted capacity is deliberately small: one 480p output, 20 MiB, 45 s, one user at a time, and the free service sleeps when idle, so the first request can take about a minute. The 1 GiB resumable-upload and worker-crash results in the portfolio table were measured on the local stack. They are not claims about this free hosted tier.

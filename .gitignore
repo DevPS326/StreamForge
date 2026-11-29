@@ -17,3 +17,6 @@ artifacts/
 *.pem
 .DS_Store
 packages/db/generated/
+.vercel
+
+.vercel

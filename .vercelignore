@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+artifacts/
+test-results/
+playwright-report/
+tests/
+**/node_modules/
+**/.next/
+.git/
