@@ -1,32 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { waitForApi } from "@/lib/api";
 
 // The free demo API sleeps when idle and takes about a minute to wake. Ping it as soon as
 // the page opens; if it is slow to answer, say so instead of leaving the visitor guessing.
-// Any HTTP answer (even 401 for a signed-out visitor) means the API is awake.
+// While it wakes, the proxy answers 502/503/504, so only a real API answer counts as awake.
 export function ServerWakeNotice() {
   const [state, setState] = useState<"checking" | "waking" | "awake" | "down">(
     "checking",
   );
   useEffect(() => {
-    let settled = false;
-    const slow = setTimeout(() => {
-      if (!settled) setState("waking");
-    }, 2500);
-    fetch("/api/v1/auth/me", {
-      cache: "no-store",
-      credentials: "include",
-      signal: AbortSignal.timeout(120_000),
-    })
-      .then(() => setState("awake"))
-      .catch(() => setState("down"))
-      .finally(() => {
-        settled = true;
-        clearTimeout(slow);
-      });
+    const controller = new AbortController();
+    const slow = setTimeout(
+      () => setState((s) => (s === "checking" ? "waking" : s)),
+      2500,
+    );
+    waitForApi(120_000, controller.signal).then((awake) => {
+      clearTimeout(slow);
+      if (!controller.signal.aborted) setState(awake ? "awake" : "down");
+    });
     return () => {
-      settled = true;
+      controller.abort();
       clearTimeout(slow);
     };
   }, []);
@@ -38,8 +33,8 @@ export function ServerWakeNotice() {
       className="rounded-xl border border-line bg-surface px-4 py-3 text-sm"
     >
       {state === "waking"
-        ? "Waking the free demo server. It sleeps when idle, so the first request can take about a minute."
-        : "The demo server did not answer. Please try again in a minute, or watch the recorded walkthrough below."}
+        ? "Waking the free demo server. It sleeps when idle, so the first request can take about a minute. You can fill in the form meanwhile; it will go through once the server is up."
+        : "The demo server did not answer. Please try again in a minute, or watch the recorded walkthrough on the demo page."}
     </p>
   );
 }
